@@ -19,6 +19,16 @@ class ChangelogTest extends TestCase
         $this->assertNull($entries[1]['date']);
     }
 
+    public function test_unreleased_changes_are_marked(): void
+    {
+        $entries = (new Changelog)->parse("## Unreleased\n\n- Soon\n\n## 1.0.0 – 2026-11-01\n\n- Out\n");
+
+        $this->assertTrue($entries[0]['unreleased']);
+        $this->assertSame('unreleased', $entries[0]['version']);
+        $this->assertFalse($entries[1]['unreleased']);
+        $this->assertSame('1.0.0', $entries[1]['version']);
+    }
+
     public function test_html_in_the_changelog_is_escaped(): void
     {
         $entries = (new Changelog)->parse("## 1.0.0\n\n<script>alert(1)</script>\n");

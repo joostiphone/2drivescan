@@ -2,6 +2,28 @@
 
 Alle belangrijke wijzigingen in 2DriveScan. De Engelse versie staat in `CHANGELOG.md`.
 
+## Unreleased
+
+- **Opruimsuggesties vertellen hoe veilig ze zijn.** **Veilig** zijn caches en bouwresultaten die apps en tools
+  opnieuw maken; ze zijn meteen geselecteerd en vertellen waarom ze veilig zijn. Bij **Controleren** raak je iets
+  kwijt: de suggestie zegt wat, en wordt nooit voor je geselecteerd. **Info** vraagt beheerdersrechten of een
+  andere app en toont alleen de grootte. Selecteer de suggesties die je wilt en zet ze in één keer in de
+  verzamelbak.
+- **Meer plekken om op te ruimen.** Cachemappen van browsers op basis van Chromium en van Electron-apps (alleen de
+  caches, nooit het profiel), bouwresultaten van Rust, Maven en Gradle naast hun projectbestand, virtuele
+  Python-omgevingen, Xcode-apparaatondersteuning, software-updates voor iPhone en iPad, Mail-downloads, en de
+  caches van pnpm, Yarn, pip, Maven, de Gradle Wrapper, Go en NuGet. Op Windows ook tijdelijke internetbestanden,
+  shadercaches van de grafische kaart en foutrapporten; op Linux de caches van Flatpak-apps. Downloads van Windows
+  Update, de tijdelijke map van Windows, het systemd-journaal en schijfkopieën van Docker worden als info getoond.
+- **Beschermde gegevens blijven buiten schot.** Fotobibliotheken, Mail, sleutelhangers, iCloud Drive,
+  wachtwoordmanagers en complete mappen met app-gegevens worden nooit voorgesteld, ook niet gedeeltelijk, en niets
+  buiten je thuismap.
+- **Bestanden in gebruik.** Als items niet naar de prullenmand kunnen, bijvoorbeeld omdat een app ze nog gebruikt,
+  wordt de rest toch verplaatst en zie je in een lijst welke items mislukten en waarom. Ze blijven in de
+  verzamelbak.
+- Elke opruimregel staat met de documentatie waarop hij gebaseerd is in
+  [docs/cleanup-rules.md](https://github.com/joostiphone/2drivescan/blob/main/docs/cleanup-rules.md).
+
 ## 0.5.0 – 2026-11-08
 
 - **Wat er veranderd is sinds de vorige scan.** 2DriveScan bewaart de vorige scan van elke schijf of map en

@@ -52,7 +52,7 @@ return [
             'speed' => ['Fast. Really fast.', 'A parallel scanner written in Rust reads hundreds of thousands of files per second, counts the space files actually take on disk and never downloads files that only live in iCloud or other cloud folders.'],
             'changes' => ['See what changed', 'Compare with your previous scan: what grew, what shrank and what is new, in the list and right in the chart.'],
             'duplicates' => ['Find duplicate files', 'Files with exactly the same contents, compared by what is in them rather than their names. Keep one copy, collect the rest.'],
-            'cleanup' => ['Cleanup suggestions', 'Caches, build output, old phone backups, old downloads and the Trash, with their sizes. Only suggestions: you decide.'],
+            'cleanup' => ['Cleanup suggestions', 'Caches, build output, old phone backups, old downloads and more, each marked safe or review with what you would lose. Photos, mail, keychains and password managers are never suggested.'],
             'largest' => ['Find the big stuff', 'Sorted folder lists, the largest files anywhere below the current folder, file type colors and instant search.'],
             'hidden' => ['Hidden space, explained', 'Snapshots, swap and system files that no folder accounts for get their own segment, so the numbers finally add up.'],
             'saved' => ['Scans are saved', 'Reopen your last scan instantly. A rescan only reads the folders that changed, and an interrupted scan continues where it stopped.'],
@@ -127,7 +127,7 @@ return [
             ['Does 2DriveScan send any data?', 'No. Scans happen entirely on your computer and nothing about your files is sent anywhere. The only online request is a check on GitHub for a new version when the app starts; you can switch that off in Settings.'],
             ['How do updates work?', 'From version 0.3.0, 2DriveScan tells you when a new version is available and installs it with one click, then restarts. You can also check yourself under Settings → Updates. Every update is signed, and the app refuses anything without a valid signature.'],
             ['Can 2DriveScan find duplicate files?', 'Yes. The Duplicates tab compares files by their contents (first their size, then a checksum), so renamed copies are found too. The first file of each group is kept, and you decide in the Collector what goes to the Trash.'],
-            ['Is it safe to remove what the cleanup suggestions show?', 'You decide. Caches and build output are made again by the apps that need them; phone backups and old downloads may be things you want to keep. Nothing is removed until you confirm in the Collector, and everything goes to the Trash first.'],
+            ['Is it safe to remove what the cleanup suggestions show?', 'You decide. Items marked Safe, like caches and build output, are made again by the apps and tools that need them. Items marked Review, like phone backups and old downloads, say what you would lose and are not selected for you. Photos, mail, keychains and password managers are never suggested. Nothing is removed until you confirm in the Collector, and everything goes to the Trash first.'],
             ['Which Linux distributions are supported?', 'Any recent one. Use the .deb on Debian and Ubuntu based systems, the .rpm on Fedora and openSUSE, and the AppImage everywhere else, including Arch.'],
         ],
     ],
@@ -183,6 +183,7 @@ return [
         'lead' => 'What changed in each version of 2DriveScan.',
         'empty' => 'No changes recorded yet.',
         'latest' => 'Latest',
+        'unreleased' => 'Coming in the next version',
     ],
 
     'footer' => [

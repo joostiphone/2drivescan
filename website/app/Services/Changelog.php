@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 class Changelog
 {
     /**
-     * @return list<array{version: string, date: ?string, html: string}>
+     * @return list<array{version: string, date: ?string, unreleased: bool, html: string}>
      */
     public function entries(string $locale): array
     {
@@ -30,9 +30,10 @@ class Changelog
     }
 
     /**
-     * Splits on "## <version> – <date>" headings.
+     * Splits on "## <version> – <date>" headings. A "## Unreleased" section
+     * holds changes on main that are not in a release yet.
      *
-     * @return list<array{version: string, date: ?string, html: string}>
+     * @return list<array{version: string, date: ?string, unreleased: bool, html: string}>
      */
     public function parse(string $markdown): array
     {
@@ -42,10 +43,12 @@ class Changelog
         $entries = [];
         foreach ($parts as $part) {
             [$heading, $body] = array_pad(explode("\n", $part, 2), 2, '');
+            $unreleased = (bool) preg_match('/^\[?unreleased\]?\s*$/i', trim($heading));
             preg_match('/^\[?v?([0-9][^\]\s]*)\]?\s*(?:[–—-]\s*(\d{4}-\d{2}-\d{2}))?/u', trim($heading), $m);
             $entries[] = [
-                'version' => $m[1] ?? trim($heading),
+                'version' => $unreleased ? 'unreleased' : ($m[1] ?? trim($heading)),
                 'date' => $m[2] ?? null,
+                'unreleased' => $unreleased,
                 'html' => Str::markdown(trim($body), ['html_input' => 'escape', 'allow_unsafe_links' => false]),
             ];
         }

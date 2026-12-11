@@ -12,11 +12,12 @@
 
     <section class="section section-tight">
         <div class="container narrow">
+            @php($latest = collect($entries)->search(fn ($e) => ! $e['unreleased']))
             @forelse ($entries as $i => $entry)
-                <article class="release reveal" id="v{{ $entry['version'] }}">
+                <article class="release reveal" id="{{ $entry['unreleased'] ? 'unreleased' : 'v'.$entry['version'] }}">
                     <header>
-                        <h2>v{{ $entry['version'] }}</h2>
-                        @if ($i === 0)<em class="badge">{{ __('site.changelog.latest') }}</em>@endif
+                        <h2>{{ $entry['unreleased'] ? __('site.changelog.unreleased') : 'v'.$entry['version'] }}</h2>
+                        @if ($i === $latest)<em class="badge">{{ __('site.changelog.latest') }}</em>@endif
                         @if ($entry['date'])
                             <time datetime="{{ $entry['date'] }}">{{ \Illuminate\Support\Carbon::parse($entry['date'])->locale(app()->getLocale())->isoFormat('D MMMM YYYY') }}</time>
                         @endif

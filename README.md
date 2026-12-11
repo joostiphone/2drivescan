@@ -30,8 +30,11 @@
   show what grew, what shrank and what is new.
 - **Duplicate files.** Finds files with identical contents (compared by size, then by checksum, not by name) and
   collects the extra copies, keeping one.
-- **Cleanup suggestions.** Caches, build output (Xcode DerivedData, `node_modules`), old phone backups, old
-  downloads and the Trash, with their sizes. Only suggestions: you review everything in the Collector.
+- **Cleanup suggestions.** Caches (including browser and Electron app caches), build output (Xcode DerivedData,
+  Rust/Maven/Gradle, `node_modules`), package-manager caches, old phone backups, old downloads and the Trash. Each
+  is marked *safe* (rebuilt automatically, preselected) or *review* (says what you lose). Photos, Mail, keychains,
+  iCloud Drive and password managers are never suggested. Only suggestions: you review everything in the
+  Collector. Every rule and its source is listed in [docs/cleanup-rules.md](docs/cleanup-rules.md).
 - **Hidden space.** When you scan a whole drive, used space that no file accounts for (snapshots, swap, system
   files, folders you cannot read) is shown as its own segment, so the numbers add up.
 - **Find the big stuff.** The side panel has a sorted folder list, the largest files anywhere below the

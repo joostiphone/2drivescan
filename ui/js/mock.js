@@ -124,7 +124,7 @@ function makeTree(seed = 7) {
         ['Library', 71, [
           ['Developer', 31, [['Xcode', 19, [['DerivedData', 12, { code: 3, app: 1 }], ['iOS DeviceSupport', 7, { app: 2, other: 1 }]]], ['CoreSimulator', 12, { app: 1, other: 1 }]]],
           ['Caches', 14, [['com.spotify.client', 4.1, { audio: 1, other: 2 }], ['Google', 3.4, { other: 1 }], ['Homebrew', 2.6, { archive: 2 }], ['com.apple.Safari', 1.2, { other: 1, image: 1 }]]],
-          ['Application Support', 19, [['Steam', 9.5, { app: 2, other: 3 }], ['Slack', 2.4, { other: 1, image: 1 }], ['Code', 1.8, { code: 1 }], ['MobileSync', 5.1, [['Backup', 5.1, many('iPhone backup ', 3, 5.1, { other: 1 })]]]]],
+          ['Application Support', 19, [['Steam', 9.5, { app: 2, other: 3 }], ['Slack', 2.4, [['Cache', 1.1, { other: 1 }], ['Code Cache', 0.4, { code: 1 }], ['GPUCache', 0.1, { other: 1 }], ['Local Storage', 0.8, { other: 1, image: 1 }]]], ['Code', 1.8, [['CachedData', 0.6, { code: 1 }], ['Cache', 0.3, { other: 1 }], ['Code Cache', 0.2, { code: 1 }], ['User', 0.7, { code: 1, document: 1 }]]], ['MobileSync', 5.1, [['Backup', 5.1, many('iPhone backup ', 3, 5.1, { other: 1 })]]]]],
           ['Containers', 5, { other: 2, document: 1 }],
           ['Mail', 2, { document: 2, other: 1 }],
         ]],
@@ -179,6 +179,11 @@ function makeTree(seed = 7) {
       const c = add(name, dir, 'file', orig.size, orig.cat);
       c.dup = orig.id;
     }
+  }
+  // Rust projects: their target folder is build output (next to Cargo.toml).
+  for (const p of ['tauri-playground', 'api-server']) {
+    const dir = byPath(`Users/joost/Developer/${p}`);
+    if (dir) add('Cargo.toml', dir, 'file', 2048, CAT.code);
   }
   // Downloads are older on average: good material for the age filter.
   const dl = byPath('Users/joost/Downloads');
@@ -599,38 +604,60 @@ export function createMock() {
       return null;
     },
     cleanup_suggestions: () => {
+      // Mirrors src-tauri/src/cleanup.rs for the demo: a few macOS places.
       const home = '/Users/joost';
       const out = [];
-      const place = (key, rel, info = false) => {
+      const live = (id) => nodes[id].children.filter((c) => !nodes[c].removed);
+      const push = (key, safety, focus, items, extra = {}) => {
+        const info = safety === 'info';
+        out.push({
+          key, focus, path: focus == null ? null : pathOf(focus),
+          size: info ? nodes[focus].size : items.reduce((s, c) => s + nodes[c].size, 0),
+          count: items.length, ids: info ? [] : [...items].sort((a, b) => nodes[b].size - nodes[a].size),
+          truncated: false, info, safety, preselect: safety === 'safe', close_app: false, ...extra,
+        });
+      };
+      const place = (key, safety, rel) => {
         const id = findPath(`${home}/${rel}`);
-        if (id == null) return;
-        const kids = nodes[id].children.filter((c) => !nodes[c].removed);
-        out.push({ key, focus: id, path: pathOf(id), size: nodes[id].size, count: kids.length, ids: info ? [] : kids, truncated: false, info });
+        if (id != null && !nodes[id].removed) push(key, safety, id, live(id));
       };
-      place('caches', 'Library/Caches');
-      place('xcode_derived', 'Library/Developer/Xcode/DerivedData');
-      place('ios_backups', 'Library/Application Support/MobileSync/Backup');
-      place('trash', '.Trash', true);
-      const nm = [];
-      const walk = (id) => {
-        for (const c of nodes[id].children) {
+      const dirsBelow = (id, match, enter = () => true, depth = 1, max = Infinity, found = []) => {
+        for (const c of live(id)) {
           const n = nodes[c];
-          if (n.removed || n.kind !== 'dir') continue;
-          if (n.name === 'node_modules') nm.push(n);
-          else walk(c);
+          if (n.kind !== 'dir') continue;
+          if (match(n)) found.push(c);
+          else if (depth < max && enter(n)) dirsBelow(c, match, enter, depth + 1, max, found);
         }
+        return found;
       };
-      walk(rootId);
-      if (nm.length) out.push({ key: 'node_modules', focus: null, path: null, size: nm.reduce((s, n) => s + n.size, 0), count: nm.length, ids: nm.map((n) => n.id), truncated: false, info: false });
+      const has = (id, name, kind) => live(id).some((c) => nodes[c].name === name && (kind === 'dir' ? nodes[c].kind === 'dir' : nodes[c].kind !== 'dir'));
+      place('caches', 'safe', 'Library/Caches');
+      place('xcode_derived', 'safe', 'Library/Developer/Xcode/DerivedData');
+      place('xcode_device_support', 'review', 'Library/Developer/Xcode/iOS DeviceSupport');
+      place('ios_backups', 'review', 'Library/Application Support/MobileSync/Backup');
+      const support = findPath(`${home}/Library/Application Support`);
+      if (support != null) {
+        const names = ['Cache', 'Code Cache', 'GPUCache', 'CachedData'];
+        const siblings = ['Code Cache', 'GPUCache', 'Local Storage', 'Session Storage', 'IndexedDB', 'blob_storage', 'Service Worker'];
+        const caches = dirsBelow(support, (n) => names.includes(n.name) && (n.name !== 'Cache' || siblings.some((s) => has(n.parent, s, 'dir'))), (n) => n.name !== 'MobileSync', 1, 5);
+        if (caches.length) push('app_caches', 'safe', support, caches, { close_app: true });
+      }
+      const homeId = findPath(home);
+      const enter = (n) => !n.name.startsWith('.') && !['Library', 'Applications'].includes(n.name) && !n.name.endsWith('.app') && n.name !== 'node_modules';
+      const nm = dirsBelow(homeId, (n) => n.name === 'node_modules', enter);
+      if (nm.length) push('node_modules', 'review', null, nm);
+      const builds = dirsBelow(homeId, (n) => n.name === 'target' && has(n.parent, 'Cargo.toml', 'file'), enter);
+      if (builds.length) push('build_output', 'safe', null, builds);
       const dl = findPath(`${home}/Downloads`);
       if (dl != null) {
         const cutoff = Date.now() - 90 * 86_400_000;
         const old = [];
-        descendants(dl, (n) => n.kind === 'file' && n.mtime && n.mtime < cutoff && old.push(n));
-        old.sort((a, b) => b.size - a.size);
-        if (old.length) out.push({ key: 'old_downloads', focus: dl, path: pathOf(dl), size: old.reduce((s, n) => s + n.size, 0), count: old.length, ids: old.map((n) => n.id), truncated: false, info: false });
+        descendants(dl, (n) => n.kind === 'file' && n.mtime && n.mtime < cutoff && old.push(n.id));
+        if (old.length) push('old_downloads', 'review', dl, old);
       }
-      return out.filter((x) => x.size >= 20 * MB).sort((a, b) => b.size - a.size);
+      const trash = findPath(`${home}/.Trash`);
+      if (trash != null) push('trash', 'info', trash, live(trash));
+      return out.filter((x) => x.size >= 20 * MB && x.count > 0).sort((a, b) => b.size - a.size);
     },
     export_csv: ({ id, fileName }) => {
       const rows = ['\ufeffPath,Type,Size (bytes),Size,Items,Modified'];

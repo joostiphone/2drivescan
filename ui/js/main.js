@@ -37,6 +37,7 @@ const state = {
   lastDupDone: null,
   // Cleanup suggestions for the open scan.
   suggest: null,
+  suggestPick: new Set(),
   // Largest files: only files not changed for this many days (0 = any age).
   ageDays: 0,
   resultToken: 0,
@@ -1119,40 +1120,79 @@ function onDupDone(d) {
 
 // ------------------------------------------------------------------ cleanup
 
+/** Suggestions whose items are folders (counted as folders, not items). */
+const FOLDER_SUGGESTIONS = new Set(['node_modules', 'build_output', 'python_venv', 'app_caches', 'flatpak_caches']);
+const SUGGESTION_ICONS = { old_downloads: 'download', node_modules: 'layers', build_output: 'layers', python_venv: 'layers', ios_backups: 'lock', mail_downloads: 'inbox', docker_disk: 'drive', journal: 'list' };
+
 async function renderCleanup(body, token) {
   if (!state.suggest) {
     body.innerHTML = `<div class="empty">${esc(t('preparing'))}</div>`;
     const s = await api.cleanupSuggestions();
     if (token !== state.panelToken) return;
     state.suggest = s;
+    // Safe suggestions start selected; the ones you lose something with do not.
+    state.suggestPick = new Set(s.flatMap((sg, i) => (sg.preselect && sg.ids.length ? [i] : [])));
   }
   const list = state.suggest;
-  const intro = `<p class="clean-intro">${esc(t(isWindows() ? 'clean_intro_win' : 'clean_intro'))}</p>`;
+  const pick = state.suggestPick;
   if (!list.length) {
     body.innerHTML = emptyState('broom', '', t('clean_none'));
     return;
   }
-  body.innerHTML =
-    intro +
-    list
-      .map((sg, i) => {
-        const key = sg.key === 'trash' && isWindows() ? 'trash_win' : sg.key;
-        const countText = sg.key !== 'node_modules' ? itemsLabel(sg.count) : sg.count === 1 ? t('clean_folders_one') : t('clean_folders', { n: count(sg.count) });
-        return `
-        <div class="sugg">
-          <div class="sugg-icon">${icon(sg.info ? 'trash' : sg.key === 'old_downloads' ? 'download' : sg.key === 'node_modules' ? 'layers' : 'broom')}</div>
+  const level = { safe: ['clean_safe', 'clean_why_safe'], review: ['clean_review', 'clean_you_lose'], info: ['clean_info', 'clean_why_info'] };
+  const cards = list
+    .map((sg, i) => {
+      const key = sg.key === 'trash' && isWindows() ? 'trash_win' : sg.key;
+      const safety = level[sg.safety] ? sg.safety : sg.info ? 'info' : 'review';
+      const [badge, whyLabel] = level[safety];
+      const countText = !FOLDER_SUGGESTIONS.has(sg.key) ? itemsLabel(sg.count) : sg.count === 1 ? t('clean_folders_one') : t('clean_folders', { n: count(sg.count) });
+      const collectable = !sg.info && sg.ids.length > 0;
+      const glyph = sg.key === 'trash' ? 'trash' : SUGGESTION_ICONS[sg.key] || (sg.info ? 'info' : 'broom');
+      return `
+        <div class="sugg ${safety}${collectable && pick.has(i) ? ' picked' : ''}">
+          ${
+            collectable
+              ? `<label class="sugg-pick" title="${esc(t('clean_select'))}"><input type="checkbox" data-pick="${i}" ${pick.has(i) ? 'checked' : ''} aria-label="${esc(t(`s_${key}`))}"><span class="sugg-icon">${icon(glyph)}</span><span class="sugg-tick"></span></label>`
+              : `<div class="sugg-icon">${icon(glyph)}</div>`
+          }
           <div class="sugg-text">
-            <b>${esc(t(`s_${key}`))}</b>
+            <div class="sugg-title"><b>${esc(t(`s_${key}`))}</b><span class="sbadge ${safety}">${esc(t(badge))}</span></div>
             <p>${esc(t(`s_${key}_d`))}</p>
+            <p class="sugg-why"><span>${esc(t(whyLabel))}:</span> ${esc(t(`s_${key}_why`))}</p>
+            ${sg.close_app ? `<p class="sugg-hint">${icon('warn')}<span>${esc(t('clean_close_app'))}</span></p>` : ''}
             <span class="sugg-meta"><b>${esc(bytes(sg.size))}</b> · ${esc(countText)}</span>
           </div>
           <div class="sugg-actions">
             ${sg.focus != null ? `<button class="btn btn-sm ghost" type="button" data-show="${i}">${esc(t('clean_show'))}</button>` : ''}
-            ${sg.info ? '' : `<button class="btn btn-sm" type="button" data-collect="${i}">${icon('trash')}${esc(t('clean_collect'))}</button>`}
+            ${collectable ? `<button class="btn btn-sm ghost" type="button" data-collect="${i}">${icon('trash')}${esc(t('clean_collect'))}</button>` : ''}
           </div>
         </div>`;
-      })
-      .join('');
+    })
+    .join('');
+  body.innerHTML = `
+    <p class="clean-intro">${esc(t(isWindows() ? 'clean_intro_win' : 'clean_intro'))}</p>
+    <div class="clean-bar">
+      <span class="clean-sel"></span>
+      <button class="btn btn-sm" type="button" id="clean-add">${icon('trash')}${esc(t('clean_add_selected'))}</button>
+    </div>
+    ${cards}`;
+  const sync = () => {
+    const chosen = [...pick].filter((i) => list[i]);
+    const size = chosen.reduce((s, i) => s + list[i].size, 0);
+    body.querySelector('.clean-sel').textContent = t('clean_selected', { n: count(chosen.length), size: bytes(size) });
+    body.querySelector('#clean-add').disabled = !chosen.length;
+  };
+  sync();
+  body.querySelectorAll('[data-pick]').forEach((box) =>
+    box.addEventListener('change', () => {
+      const i = +box.dataset.pick;
+      if (box.checked) pick.add(i);
+      else pick.delete(i);
+      box.closest('.sugg').classList.toggle('picked', box.checked);
+      sync();
+    }),
+  );
+  body.querySelector('#clean-add').addEventListener('click', () => addManyToCollector([...pick].flatMap((i) => list[i]?.ids || [])));
   body.querySelectorAll('[data-show]').forEach((b) =>
     b.addEventListener('click', () => {
       const sg = list[+b.dataset.show];
@@ -1494,6 +1534,32 @@ function renderCollector() {
   $('#c-trash').addEventListener('click', confirmTrash);
 }
 
+function showTrashFailures(report) {
+  const failed = report.failed;
+  const shown = failed.slice(0, 50);
+  const root = $('#modal-root');
+  const moved = report.removed.length ? `${t('trash_fail_moved', { n: count(report.removed.length), size: bytes(report.freed) })} ` : '';
+  root.innerHTML = `
+    <div class="modal-overlay">
+      <div class="modal" role="alertdialog" aria-modal="true">
+        <div class="modal-icon warn">${icon('warn')}</div>
+        <h3>${esc(failed.length === 1 ? t('trash_fail_title_one') : t('trash_fail_title', { n: count(failed.length) }))}</h3>
+        <p>${esc(moved + t('trash_fail_body'))}</p>
+        <div class="modal-list">
+          ${shown.map((f) => `<div class="mrow fail"><span class="mpath">${esc(f.name)}</span><span class="merr" title="${esc(f.error)}">${esc(f.error)}</span></div>`).join('')}
+          ${failed.length > shown.length ? `<div class="mrow"><span>${esc(t('and_more', { n: failed.length - shown.length }))}</span><span></span></div>` : ''}
+        </div>
+        <div class="modal-actions">
+          <button class="btn" id="m-close" type="button">${esc(t('close'))}</button>
+        </div>
+      </div>
+    </div>`;
+  const close = () => (root.innerHTML = '');
+  $('#m-close').addEventListener('click', close);
+  root.querySelector('.modal-overlay').addEventListener('click', (e) => e.target === e.currentTarget && close());
+  $('#m-close').focus();
+}
+
 function confirmTrash() {
   const items = [...state.collector.values()].filter((i) => !i.covered);
   if (!items.length) return;
@@ -1532,13 +1598,9 @@ function confirmTrash() {
       close();
       for (const id of report.removed) state.collector.delete(id);
       if (report.stats) state.result.stats = report.stats;
-      if (report.failed.length && report.removed.length) {
-        toast(t('trash_partial', { ok: report.removed.length, failed: report.failed.length }), 'err');
-      } else if (report.failed.length) {
-        toast(t('trash_failed', { name: report.failed[0].name, error: report.failed[0].error }), 'err');
-      } else {
-        toast(t('trash_done', { size: bytes(report.freed) }));
-      }
+      // Items in use or protected fail one by one; the rest is moved anyway.
+      if (report.failed.length) showTrashFailures(report);
+      else toast(t('trash_done', { size: bytes(report.freed) }));
       await resolveCollector();
       state.suggest = null;
       if (state.dup.result) {

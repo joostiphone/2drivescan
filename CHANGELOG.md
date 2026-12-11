@@ -3,6 +3,25 @@
 All notable changes to 2DriveScan. The website shows this file on its changelog page;
 the Dutch version lives in `CHANGELOG.nl.md`.
 
+## Unreleased
+
+- **Cleanup suggestions say how safe they are.** **Safe** items are caches and build output that apps and tools
+  make again; they are selected from the start and say why they are safe. **Review** items lose something, say
+  what, and are never selected for you. **Info** items need admin rights or another app and only show their size.
+  Select the suggestions you want and add them to the Collector in one go.
+- **More places to clean up.** Cache folders of Chromium-based browsers and Electron apps (only the caches, never
+  the profile), Rust, Maven and Gradle build output next to their project file, Python virtual environments, Xcode
+  device support, iPhone and iPad software updates, Mail Downloads, and the pnpm, Yarn, pip, Maven, Gradle Wrapper,
+  Go and NuGet caches. On Windows also temporary internet files, graphics shader caches and error reports; on Linux
+  Flatpak app caches. Windows Update downloads, the Windows temp folder, the systemd journal and Docker disk images
+  are shown as info.
+- **Protected data stays out.** Photos libraries, Mail, keychains, iCloud Drive, password managers and whole
+  app-data folders are never suggested, not even partly, and nothing outside your home folder is.
+- **Files in use.** When items cannot be moved to the Trash, for example because an app still uses them, the rest
+  is moved anyway and a list shows which items failed and why. They stay in the Collector.
+- Every cleanup rule, with the documentation it is based on, is listed in
+  [docs/cleanup-rules.md](https://github.com/joostiphone/2drivescan/blob/main/docs/cleanup-rules.md).
+
 ## 0.5.0 – 2026-11-08
 
 - **What changed since the last scan.** 2DriveScan keeps the previous scan of each drive or folder and compares:
