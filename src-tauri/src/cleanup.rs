@@ -128,7 +128,10 @@ impl Place {
 /// Cache folders of Chromium-based browsers and Electron apps. The profile
 /// next to them (history, cookies, logins, extensions) is left alone.
 const CHROMIUM_CACHES: &[&str] = &["Cache", "Code Cache", "GPUCache", "CachedData"];
-/// "Cache" is a common name: it only counts next to one of these.
+/// "Cache" is a common name and "CachedData" is VS Code's own: these only
+/// count next to a Chromium profile folder.
+const NEEDS_SIBLING: &[&str] = &["Cache", "CachedData"];
+/// Folders that show a Chromium or Electron profile.
 const CHROMIUM_SIBLINGS: &[&str] = &[
     "Code Cache",
     "GPUCache",
@@ -192,7 +195,7 @@ const MAC_PLACES: &[Place] = &[
     review("maven_repo", ".m2/repository"),
     safe("cargo_cache", ".cargo/registry/cache"),
     safe("cargo_cache", ".cargo/registry/src"),
-    safe("go_cache", "go/pkg/mod"),
+    safe("go_cache", "go/pkg/mod/cache/download"),
     safe("nuget_cache", ".nuget/packages"),
     safe("nuget_cache", ".local/share/NuGet/v3-cache"),
     safe("app_caches", "Library/Application Support")
@@ -238,7 +241,7 @@ const WINDOWS_PLACES: &[Place] = &[
     review("maven_repo", ".m2/repository"),
     safe("cargo_cache", ".cargo/registry/cache"),
     safe("cargo_cache", ".cargo/registry/src"),
-    safe("go_cache", "go/pkg/mod"),
+    safe("go_cache", "go/pkg/mod/cache/download"),
     safe("go_cache", "AppData/Local/go-build"),
     safe("nuget_cache", ".nuget/packages"),
     safe("nuget_cache", "AppData/Local/NuGet/v3-cache"),
@@ -270,7 +273,7 @@ const LINUX_PLACES: &[Place] = &[
     review("maven_repo", ".m2/repository"),
     safe("cargo_cache", ".cargo/registry/cache"),
     safe("cargo_cache", ".cargo/registry/src"),
-    safe("go_cache", "go/pkg/mod"),
+    safe("go_cache", "go/pkg/mod/cache/download"),
     safe("nuget_cache", ".nuget/packages"),
     safe("nuget_cache", ".local/share/NuGet/v3-cache"),
     safe("app_caches", ".config")
@@ -636,7 +639,8 @@ fn candidates(tree: &Tree, home: &Path, place: &Place) -> (Option<NodeId>, Vec<N
                     depth,
                     |_, n| {
                         names.contains(&&*n.name)
-                            && (&*n.name != "Cache" || has_dir(tree, n.parent, CHROMIUM_SIBLINGS))
+                            && (!NEEDS_SIBLING.contains(&&*n.name)
+                                || has_dir(tree, n.parent, CHROMIUM_SIBLINGS))
                     },
                     |n, _| !sensitive_name(&n.name),
                 );
@@ -1010,7 +1014,9 @@ mod tests {
         put(home, "Data/Electron App/Local Storage/leveldb/f");
         put(home, "Data/Browser/User Data/Default/GPUCache/f");
         put(home, "Data/Browser/User Data/Default/Preferences");
+        put(home, "Data/Electron App/CachedData/f");
         put(home, "Data/Plain/Cache/f"); // "Cache" alone could be anything.
+        put(home, "Data/Plain/CachedData/f"); // So could "CachedData".
         put(home, "Data/a/b/c/d/e/GPUCache/f"); // Deeper than any app keeps it.
         put(home, "Data/Bitwarden/Cache/f"); // Password manager.
         put(home, "Data/Bitwarden/Code Cache/f");
@@ -1028,6 +1034,7 @@ mod tests {
             [
                 "Data/Browser/User Data/Default/GPUCache",
                 "Data/Electron App/Cache",
+                "Data/Electron App/CachedData",
                 "Data/Electron App/Code Cache",
             ]
         );
@@ -1047,6 +1054,34 @@ mod tests {
         assert_eq!(
             picked(&tree, home, find(&found, "flatpak_caches")),
             [".var/app/org.example.App/cache"]
+        );
+    }
+
+    #[test]
+    fn go_cache_leaves_the_read_only_modules_to_go_clean() {
+        // Go makes the unpacked modules read-only, so the Trash could not be
+        // emptied afterwards. Only the downloaded archives are suggested.
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path();
+        put(home, "go/pkg/mod/golang.org/x/text@v0.45.0/go.mod");
+        put(
+            home,
+            "go/pkg/mod/cache/download/golang.org/x/text/@v/v0.45.0.zip",
+        );
+        put(
+            home,
+            "go/pkg/mod/cache/download/sumdb/sum.golang.org/lookup",
+        );
+        let tree = scan(home);
+        let found = collect(&tree, Some(home), places(), 0);
+        let go = find(&found, "go_cache");
+        assert!(go.preselect);
+        assert_eq!(
+            picked(&tree, home, go),
+            [
+                "go/pkg/mod/cache/download/golang.org",
+                "go/pkg/mod/cache/download/sumdb",
+            ]
         );
     }
 

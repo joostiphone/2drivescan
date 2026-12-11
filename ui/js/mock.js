@@ -639,7 +639,7 @@ export function createMock() {
       if (support != null) {
         const names = ['Cache', 'Code Cache', 'GPUCache', 'CachedData'];
         const siblings = ['Code Cache', 'GPUCache', 'Local Storage', 'Session Storage', 'IndexedDB', 'blob_storage', 'Service Worker'];
-        const caches = dirsBelow(support, (n) => names.includes(n.name) && (n.name !== 'Cache' || siblings.some((s) => has(n.parent, s, 'dir'))), (n) => n.name !== 'MobileSync', 1, 5);
+        const caches = dirsBelow(support, (n) => names.includes(n.name) && (!['Cache', 'CachedData'].includes(n.name) || siblings.some((s) => has(n.parent, s, 'dir'))), (n) => n.name !== 'MobileSync', 1, 5);
         if (caches.length) push('app_caches', 'safe', support, caches, { close_app: true });
       }
       const homeId = findPath(home);
