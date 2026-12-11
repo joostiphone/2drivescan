@@ -2,7 +2,7 @@
 
 Alle belangrijke wijzigingen in 2DriveScan. De Engelse versie staat in `CHANGELOG.md`.
 
-## Unreleased
+## 0.6.0 – 2026-12-11
 
 - **Opruimsuggesties vertellen hoe veilig ze zijn.** **Veilig** zijn caches en bouwresultaten die apps en tools
   opnieuw maken; ze zijn meteen geselecteerd en vertellen waarom ze veilig zijn. Bij **Controleren** raak je iets

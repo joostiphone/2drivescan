@@ -3,7 +3,7 @@
 All notable changes to 2DriveScan. The website shows this file on its changelog page;
 the Dutch version lives in `CHANGELOG.nl.md`.
 
-## Unreleased
+## 0.6.0 – 2026-12-11
 
 - **Cleanup suggestions say how safe they are.** **Safe** items are caches and build output that apps and tools
   make again; they are selected from the start and say why they are safe. **Review** items lose something, say
